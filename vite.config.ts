@@ -16,6 +16,8 @@ export default defineConfig({
         short_name: 'MindFrag',
         description: 'Collect your mind fragments',
         theme_color: '#0f172a',
+        background_color: '#0f172a',
+        display: 'standalone',
         icons: [
           {
             src: 'logo.png',
@@ -25,7 +27,8 @@ export default defineConfig({
           {
             src: 'logo.png',
             sizes: '512x512',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any maskable'
           }
         ]
       }
