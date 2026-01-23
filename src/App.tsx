@@ -94,6 +94,9 @@ function App() {
     if (error) {
       console.error('Gagal narik data:', error.message);
     } else {
+      if (import.meta.env.DEV) {
+        console.log("ISI DATA : ", data);
+      }
       setList(data);
     }
   };
@@ -119,15 +122,23 @@ function App() {
 
   // Fungsi buat hapus kepingan pikiran
   const deleteFragment = async (id: string) => {
-    const { error } = await supabase
+    console.log('Hapus data dengan ID:', id);
+    const { data, error } = await supabase
       .from('fragments')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .select(); // 🔴 PENTING: Chain .select() buat mastiin row beneran kehapus
 
-    if (!error) {
-      fetchFragments(); // Langsung ilang dari list
-    } else {
+    if (error) {
       console.error('Gagal hapus:', error.message);
+      alert('Error saat menghapus: ' + error.message);
+    } else if (data && data.length === 0) {
+      // Kalau sukses tapi gak ada data yang balik, berarti row gak ketemu atau kena filter RLS
+      console.warn('Operasi sukses tapi data gak kehapus. RLS Policy mungkin belum diset.');
+      alert('Gagal menghapus! Kemungkinan kebijakan keamanan (RLS) di Supabase memblokir akses DELETE kamu.');
+    } else {
+      console.log('Data berhasil dihapus:', data);
+      fetchFragments(); // Refresh list
     }
   };
 
@@ -206,24 +217,24 @@ function App() {
     audioRef.current.preload = 'auto'; // Paksa load di awal
   }, []);
 
-  const playPop = () => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = 0; // Reset biar bisa di-spam
-      audioRef.current.play().catch(e => console.error("Audio playback error:", e));
-    }
-  };
+  // const playPop = () => {
+  //   if (audioRef.current) {
+  //     audioRef.current.currentTime = 0; // Reset biar bisa di-spam
+  //     audioRef.current.play().catch(e => console.error("Audio playback error:", e));
+  //   }
+  // };
 
   const triggerCelebration = () => {
     // Jalankan semua feedback secara PARALEL (simultaneous)
-    playPop();
+    // playPop();
 
     if (typeof window !== 'undefined' && window.navigator?.vibrate) {
       window.navigator.vibrate(50);
     }
 
     confetti({
-      particleCount: 100,
-      spread: 70,
+      particleCount: 1000,
+      spread: 1000,
       origin: { y: 0.6 },
       colors: ['#3b82f6', '#8b5cf6', '#0ea5e9'],
       disableForReducedMotion: true
@@ -330,69 +341,159 @@ function App() {
 
         <div className="space-y-3">
           {list.map((item) => (
-            <div
-              key={item.id}
-              className="group relative overflow-hidden rounded-xl bg-slate-900 mb-3"
-              onMouseEnter={() => isDesktop && setHoveredId(item.id)}
-              onMouseLeave={() => isDesktop && setHoveredId(null)}
-            >
-
-              {/* BACKGROUND: Tombol Aksi (Edit & Delete) */}
-              <div className="absolute inset-y-0 right-0 flex w-32">
-                <button
-                  onClick={() => { setEditingId(item.id); setEditContent(item.content); }}
-                  className="flex-1 bg-blue-600 flex items-center justify-center text-[10px] font-bold uppercase text-white"
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => deleteFragment(item.id)}
-                  className="flex-1 bg-red-600 flex items-center justify-center text-[10px] font-bold uppercase text-white"
-                >
-                  Del
-                </button>
-              </div>
-
-              {/* FOREGROUND: Item yang bisa di-swipe */}
-              <motion.div
-                drag={isDesktop ? false : "x"} // Cuma bisa geser horizontal (Mobile Only)
-                animate={{ x: isDesktop ? (hoveredId === item.id ? -128 : 0) : undefined }} // Translate kiri pas hover di desktop
-                dragConstraints={{ left: -128, right: 0 }} // -128px itu lebar total 2 tombol (w-32)
-                dragElastic={0.1} // Kasih efek membal dikit biar kerasa "iOS"
-                whileTap={{ cursor: "grabbing" }}
-                className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
+            (!item.is_completed ? (
+              <div
+                key={item.id}
+                className="group relative overflow-hidden rounded-xl bg-slate-900 mb-3"
+                onMouseEnter={() => isDesktop && setHoveredId(item.id)}
+                onMouseLeave={() => isDesktop && setHoveredId(null)}
               >
-                <div className="flex items-center gap-4 flex-1">
-                  <input
-                    type="checkbox"
-                    checked={item.is_completed}
-                    onChange={() => updateFragment(item.id, { is_completed: !item.is_completed })}
-                    className="w-5 h-5 rounded-full accent-blue-500 cursor-pointer"
-                  />
 
-                  {editingId === item.id ? (
-                    <input
-                      value={editContent}
-                      onChange={(e) => setEditContent(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && saveEdit(item.id)}
-                      className="flex-1 bg-slate-700 border-none outline-none rounded-lg px-2 py-1 text-white focus:ring-1 focus:ring-blue-500"
-                      autoFocus
-                    />
-                  ) : (
-                    <span className={`text-lg transition-all ${item.is_completed ? 'line-through text-slate-500' : 'text-slate-200'}`}>
-                      {item.content}
-                    </span>
-                  )}
+                {/* BACKGROUND: Tombol Aksi (Edit & Delete) */}
+                <div className="absolute inset-y-0 right-0 flex w-[200px]">
+                  {/* {isDesktop ? ( */}
+                  <button
+                    onClick={() => updateFragment(item.id, { is_completed: !item.is_completed })}
+                    className="flex-1 bg-green-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                  >
+                    Done
+                  </button>
+                  {/* ) : null} */}
+                  <button
+                    onClick={() => { setEditingId(item.id); setEditContent(item.content); }}
+                    className="flex-1 bg-blue-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => deleteFragment(item.id)}
+                    className="flex-1 bg-red-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                  >
+                    Del
+                  </button>
                 </div>
 
-                {/* Kategori Label dari tabel categories lo */}
-                {item.categories && (
-                  <span className="ml-2 text-[8px] font-black uppercase tracking-widest bg-slate-700 text-slate-400 px-2 py-1 rounded">
-                    {item.categories.name}
-                  </span>
-                )}
-              </motion.div>
-            </div>
+                {/* FOREGROUND: Item yang bisa di-swipe */}
+                <motion.div
+                  drag={isDesktop ? false : "x"} // Cuma bisa geser horizontal (Mobile Only)
+                  animate={{ x: isDesktop ? (hoveredId === item.id ? -200 : 0) : undefined }} // Translate kiri pas hover di desktop
+                  dragConstraints={{ left: -200, right: 0 }} // -128px itu lebar total 2 tombol (w-32)
+                  dragElastic={0.1} // Kasih efek membal dikit biar kerasa "iOS"
+                  whileTap={{ cursor: "grabbing" }}
+                  className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
+                >
+                  <div className="flex items-center gap-4 flex-1">
+                    {!isDesktop ? (
+                      <input
+                        type="checkbox"
+                        checked={item.is_completed}
+                        onChange={() => updateFragment(item.id, { is_completed: !item.is_completed })}
+                        className="w-5 h-5 rounded-full accent-blue-500 cursor-pointer"
+                      />
+                    ) : null}
+
+                    {editingId === item.id ? (
+                      <input
+                        value={editContent}
+                        onChange={(e) => setEditContent(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && saveEdit(item.id)}
+                        className="flex-1 bg-slate-700 border-none outline-none rounded-lg px-2 py-1 text-white focus:ring-1 focus:ring-blue-500"
+                        autoFocus
+                      />
+                    ) : (
+                      <span className={`text-lg transition-all ${item.is_completed ? 'line-through text-slate-500' : 'text-slate-200'}`}>
+                        {item.content}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Kategori Label dari tabel categories lo */}
+                  {item.categories && (
+                    <span className="ml-2 text-[8px] font-black uppercase tracking-widest bg-slate-700 text-slate-400 px-2 py-1 rounded">
+                      {item.categories.name}
+                    </span>
+                  )}
+                </motion.div>
+              </div>
+            ) : null)
+          ))}
+          {list.map((item) => (
+            (item.is_completed ? (
+              <div
+                key={item.id}
+                className="group relative overflow-hidden rounded-xl bg-slate-900 mb-3"
+                onMouseEnter={() => isDesktop && setHoveredId(item.id)}
+                onMouseLeave={() => isDesktop && setHoveredId(null)}
+              >
+
+                {/* BACKGROUND: Tombol Aksi (Edit & Delete) */}
+                <div className="absolute inset-y-0 right-0 flex w-[200px]">
+                  {/* {isDesktop ? ( */}
+                  <button
+                    onClick={() => updateFragment(item.id, { is_completed: !item.is_completed })}
+                    className="flex-1 bg-gray-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                  >
+                    Undone
+                  </button>
+                  {/* ) : null} */}
+                  <button
+                    onClick={() => { setEditingId(item.id); setEditContent(item.content); }}
+                    className="flex-1 bg-blue-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => deleteFragment(item.id)}
+                    className="flex-1 bg-red-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                  >
+                    Del
+                  </button>
+                </div>
+
+                {/* FOREGROUND: Item yang bisa di-swipe */}
+                <motion.div
+                  drag={isDesktop ? false : "x"} // Cuma bisa geser horizontal (Mobile Only)
+                  animate={{ x: isDesktop ? (hoveredId === item.id ? -200 : 0) : undefined }} // Translate kiri pas hover di desktop
+                  dragConstraints={{ left: -200, right: 0 }} // -128px itu lebar total 2 tombol (w-32)
+                  dragElastic={0.1} // Kasih efek membal dikit biar kerasa "iOS"
+                  whileTap={{ cursor: "grabbing" }}
+                  className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
+                >
+                  <div className="flex items-center gap-4 flex-1">
+                    {!isDesktop ? (
+                      // <input
+                      //   type="checkbox"
+                      //   checked={item.is_completed}
+                      //   onChange={() => updateFragment(item.id, { is_completed: !item.is_completed })}
+                      //   className="w-5 h-5 rounded-full accent-blue-500 cursor-pointer"
+                      // />
+                      null
+                    ) : null}
+
+                    {editingId === item.id ? (
+                      <input
+                        value={editContent}
+                        onChange={(e) => setEditContent(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && saveEdit(item.id)}
+                        className="flex-1 bg-slate-700 border-none outline-none rounded-lg px-2 py-1 text-white focus:ring-1 focus:ring-blue-500"
+                        autoFocus
+                      />
+                    ) : (
+                      <span className={`text-lg transition-all ${item.is_completed ? 'line-through text-slate-500' : 'text-slate-200'}`}>
+                        {item.content}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Kategori Label dari tabel categories lo */}
+                  {item.categories && (
+                    <span className="ml-2 text-[8px] font-black uppercase tracking-widest bg-slate-700 text-slate-400 px-2 py-1 rounded">
+                      {item.categories.name}
+                    </span>
+                  )}
+                </motion.div>
+              </div>
+            ) : null)
           ))}
         </div>
       </div>
