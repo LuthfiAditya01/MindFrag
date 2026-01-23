@@ -254,32 +254,60 @@ function App() {
         </header>
 
         <div className="flex flex-col gap-4 mb-10 w-full max-w-lg">
-          <div className="flex gap-2">
-            {/* Input Utama */}
-            <input
-              value={frag}
-              onChange={(e) => setFrag(e.target.value)}
-              placeholder="Tumpahin isi kepala lo..."
-              className="flex-1 bg-slate-800 border-none outline-none focus:ring-2 focus:ring-blue-500 rounded-xl px-4 py-3 text-lg shadow-xl"
-            />
+          {isDesktop
+            ? <div className="flex gap-2">
+              {/* Input Utama */}
+              <input
+                value={frag}
+                onChange={(e) => setFrag(e.target.value)}
+                placeholder="Tumpahin isi kepala lo..."
+                className="flex-1 bg-slate-800 border-none outline-none focus:ring-2 focus:ring-blue-500 rounded-xl px-4 py-3 text-lg shadow-xl"
+              />
 
-            {/* Dropdown Kategori */}
-            <select
-              value={selectedCatId}
-              onChange={(e) => {
-                const val = e.target.value;
-                setSelectedCatId(val);
-                setIsOther(val === 'other'); // Munculin input teks kalau pilih 'other'
-              }}
-              className="bg-slate-800 text-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-            >
-              <option value="">-- Pilih Kategori --</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>{cat.name}</option>
-              ))}
-              <option value="other">+ Lainnya</option>
-            </select>
-          </div>
+              {/* Dropdown Kategori */}
+              <select
+                value={selectedCatId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedCatId(val);
+                  setIsOther(val === 'other'); // Munculin input teks kalau pilih 'other'
+                }}
+                className="bg-slate-800 text-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              >
+                <option value="">-- Pilih Kategori --</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>{cat.name}</option>
+                ))}
+                <option value="other">+ Lainnya</option>
+              </select>
+            </div>
+            : <div className="flex flex-col gap-2">
+              {/* Input Utama */}
+              <input
+                value={frag}
+                onChange={(e) => setFrag(e.target.value)}
+                placeholder="Tumpahin isi kepala lo..."
+                className="flex-1 bg-slate-800 border-none outline-none focus:ring-2 focus:ring-blue-500 rounded-xl px-4 py-3 text-lg shadow-xl"
+              />
+
+              {/* Dropdown Kategori */}
+              <select
+                value={selectedCatId}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedCatId(val);
+                  setIsOther(val === 'other'); // Munculin input teks kalau pilih 'other'
+                }}
+                className="bg-slate-800 text-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              >
+                <option value="">-- Pilih Kategori --</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>{cat.name}</option>
+                ))}
+                <option value="other">+ Lainnya</option>
+              </select>
+            </div>}
+
 
           {/* Input Kategori Baru (Muncul cuma kalau pilih "Lainnya") */}
           {isOther && (
