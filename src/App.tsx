@@ -64,7 +64,9 @@ function App() {
           filter: `user_id=eq.${session.user.id}`, // Cuma dengerin punya lo
         },
         (payload) => {
-          console.log('Ada perubahan data!', payload);
+          if (import.meta.env.DEV) {
+            console.log('Ada perubahan data!', payload);
+          }
           fetchFragments(); // Langsung tarik data terbaru tiap ada perubahan
         }
       )
@@ -111,6 +113,7 @@ function App() {
       console.error('Gagal update data:', error.message);
     } else {
       // Refresh list biar UI lo langsung update
+      alert('Data berhasil diupdate!');
       fetchFragments();
 
       // Opsional: Trigger Haptic/Confetti kalo is_completed jadi true
@@ -123,6 +126,9 @@ function App() {
   // Fungsi buat hapus kepingan pikiran
   const deleteFragment = async (id: string) => {
     console.log('Hapus data dengan ID:', id);
+    const item = list.find((item) => item.id === id);
+    const confirmDelete = confirm(`Apakah Anda yakin ingin menghapus fragment "${item?.content}" ini?`);
+    if (!confirmDelete) return;
     const { data, error } = await supabase
       .from('fragments')
       .delete()
@@ -131,13 +137,12 @@ function App() {
 
     if (error) {
       console.error('Gagal hapus:', error.message);
-      alert('Error saat menghapus: ' + error.message);
     } else if (data && data.length === 0) {
       // Kalau sukses tapi gak ada data yang balik, berarti row gak ketemu atau kena filter RLS
       console.warn('Operasi sukses tapi data gak kehapus. RLS Policy mungkin belum diset.');
-      alert('Gagal menghapus! Kemungkinan kebijakan keamanan (RLS) di Supabase memblokir akses DELETE kamu.');
     } else {
       console.log('Data berhasil dihapus:', data);
+      alert('Data berhasil dihapus!');
       fetchFragments(); // Refresh list
     }
   };
@@ -206,6 +211,7 @@ function App() {
       setIsOther(false);
       fetchFragments();   // Refresh list fragmen
       fetchCategories();  // Refresh list kategori biar yang baru muncul di dropdown
+      alert('Data berhasil disimpan!');
     }
   };
 
