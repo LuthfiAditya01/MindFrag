@@ -383,14 +383,6 @@ function App() {
                   className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
                 >
                   <div className="flex items-center gap-4 flex-1">
-                    {!isDesktop ? (
-                      <input
-                        type="checkbox"
-                        checked={item.is_completed}
-                        onChange={() => updateFragment(item.id, { is_completed: !item.is_completed })}
-                        className="w-5 h-5 rounded-full accent-blue-500 cursor-pointer"
-                      />
-                    ) : null}
 
                     {editingId === item.id ? (
                       <input
@@ -460,15 +452,6 @@ function App() {
                   className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
                 >
                   <div className="flex items-center gap-4 flex-1">
-                    {!isDesktop ? (
-                      // <input
-                      //   type="checkbox"
-                      //   checked={item.is_completed}
-                      //   onChange={() => updateFragment(item.id, { is_completed: !item.is_completed })}
-                      //   className="w-5 h-5 rounded-full accent-blue-500 cursor-pointer"
-                      // />
-                      null
-                    ) : null}
 
                     {editingId === item.id ? (
                       <input
