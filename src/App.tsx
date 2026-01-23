@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { supabase } from './utils/supabaseClient'
 import confetti from 'canvas-confetti'
 import { motion } from "framer-motion"; // Import ini di atas
+import PullToRefresh from './pullToRefresh';
 
 // Interface buat data fragmen lo
 interface Fragment {
@@ -21,9 +22,7 @@ function App() {
   const [selectedCatId, setSelectedCatId] = useState<string>('');
   const [newCatName, setNewCatName] = useState(''); // State buat kategori baru
   const [isOther, setIsOther] = useState(false); // Flag buat deteksi "Lainnya"
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [editContent, setEditContent] = useState('');
   const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
@@ -64,7 +63,9 @@ function App() {
           filter: `user_id=eq.${session.user.id}`, // Cuma dengerin punya lo
         },
         (payload) => {
-          console.log('Ada perubahan data!', payload);
+          if (import.meta.env.DEV) {
+            console.log('Ada perubahan data!', payload);
+          }
           fetchFragments(); // Langsung tarik data terbaru tiap ada perubahan
         }
       )
@@ -111,6 +112,7 @@ function App() {
       console.error('Gagal update data:', error.message);
     } else {
       // Refresh list biar UI lo langsung update
+      alert('Data berhasil diupdate!');
       fetchFragments();
 
       // Opsional: Trigger Haptic/Confetti kalo is_completed jadi true
@@ -123,6 +125,9 @@ function App() {
   // Fungsi buat hapus kepingan pikiran
   const deleteFragment = async (id: string) => {
     console.log('Hapus data dengan ID:', id);
+    const item = list.find((item) => item.id === id);
+    const confirmDelete = confirm(`Apakah Anda yakin ingin menghapus fragment "${item?.content}" ini?`);
+    if (!confirmDelete) return;
     const { data, error } = await supabase
       .from('fragments')
       .delete()
@@ -131,23 +136,22 @@ function App() {
 
     if (error) {
       console.error('Gagal hapus:', error.message);
-      alert('Error saat menghapus: ' + error.message);
     } else if (data && data.length === 0) {
       // Kalau sukses tapi gak ada data yang balik, berarti row gak ketemu atau kena filter RLS
       console.warn('Operasi sukses tapi data gak kehapus. RLS Policy mungkin belum diset.');
-      alert('Gagal menghapus! Kemungkinan kebijakan keamanan (RLS) di Supabase memblokir akses DELETE kamu.');
     } else {
       console.log('Data berhasil dihapus:', data);
+      alert('Data berhasil dihapus!');
       fetchFragments(); // Refresh list
     }
   };
 
-  // Fungsi buat simpen hasil edit
-  const saveEdit = async (id: string) => {
-    if (!editContent) return;
-
-    await updateFragment(id, { content: editContent });
-    setEditingId(null); // Keluar dari mode edit
+  // Fungsi buat edit pake prompt
+  const handleEdit = async (id: string, currentContent: string) => {
+    const newContent = window.prompt("Edit fragmen lo:", currentContent);
+    if (newContent !== null && newContent.trim() !== "" && newContent !== currentContent) {
+      await updateFragment(id, { content: newContent });
+    }
   };
 
   // Panggil di useEffect pas session berubah
@@ -206,6 +210,7 @@ function App() {
       setIsOther(false);
       fetchFragments();   // Refresh list fragmen
       fetchCategories();  // Refresh list kategori biar yang baru muncul di dropdown
+      alert('Data berhasil disimpan!');
     }
   };
 
@@ -258,228 +263,210 @@ function App() {
 
   return (
     <div className="min-h-screen bg-[#0f172a] text-slate-200 p-6 flex flex-col items-center font-sans">
-      <div className="w-full max-w-lg">
-        <header className="flex justify-between items-center mb-10">
-          <h1 className="text-2xl font-bold">MindFrag.</h1>
-          <button onClick={() => supabase.auth.signOut()} className="text-xs text-slate-500 underline">Logout</button>
-        </header>
+      <PullToRefresh onRefresh={fetchFragments}>
+        <div className="w-full max-w-lg">
+          <header className="flex justify-between items-center mb-10">
+            <h1 className="text-2xl font-bold">MindFrag.</h1>
+            <button onClick={() => supabase.auth.signOut()} className="text-xs text-slate-500 underline">Logout</button>
+          </header>
 
-        <div className="flex flex-col gap-4 mb-10 w-full max-w-lg">
-          {isDesktop
-            ? <div className="flex gap-2">
-              {/* Input Utama */}
-              <input
-                value={frag}
-                onChange={(e) => setFrag(e.target.value)}
-                placeholder="Tumpahin isi kepala lo..."
-                className="flex-1 bg-slate-800 border-none outline-none focus:ring-2 focus:ring-blue-500 rounded-xl px-4 py-3 text-lg shadow-xl"
-              />
+          <div className="flex flex-col gap-4 mb-10 w-full max-w-lg">
+            {isDesktop
+              ? <div className="flex gap-2">
+                {/* Input Utama */}
+                <input
+                  value={frag}
+                  onChange={(e) => setFrag(e.target.value)}
+                  placeholder="Tumpahin isi kepala lo..."
+                  className="flex-1 bg-slate-800 border-none outline-none focus:ring-2 focus:ring-blue-500 rounded-xl px-4 py-3 text-lg shadow-xl"
+                />
 
-              {/* Dropdown Kategori */}
-              <select
-                value={selectedCatId}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSelectedCatId(val);
-                  setIsOther(val === 'other'); // Munculin input teks kalau pilih 'other'
-                }}
-                className="bg-slate-800 text-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-              >
-                <option value="">-- Pilih Kategori --</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>{cat.name}</option>
-                ))}
-                <option value="other">+ Lainnya</option>
-              </select>
-            </div>
-            : <div className="flex flex-col gap-2">
-              {/* Input Utama */}
-              <input
-                value={frag}
-                onChange={(e) => setFrag(e.target.value)}
-                placeholder="Tumpahin isi kepala lo..."
-                className="flex-1 bg-slate-800 border-none outline-none focus:ring-2 focus:ring-blue-500 rounded-xl px-4 py-3 text-lg shadow-xl"
-              />
-
-              {/* Dropdown Kategori */}
-              <select
-                value={selectedCatId}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSelectedCatId(val);
-                  setIsOther(val === 'other'); // Munculin input teks kalau pilih 'other'
-                }}
-                className="bg-slate-800 text-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-              >
-                <option value="">-- Pilih Kategori --</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>{cat.name}</option>
-                ))}
-                <option value="other">+ Lainnya</option>
-              </select>
-            </div>}
-
-
-          {/* Input Kategori Baru (Muncul cuma kalau pilih "Lainnya") */}
-          {isOther && (
-            <input
-              value={newCatName}
-              onChange={(e) => setNewCatName(e.target.value)}
-              placeholder="Nama kategori baru..."
-              className="w-full bg-slate-700/50 border border-blue-500/50 outline-none rounded-xl px-4 py-2 text-sm text-blue-300 animate-pulse"
-              autoFocus
-            />
-          )}
-
-          <button
-            onClick={handleDump}
-            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all active:scale-95"
-          >
-            Simpen Fragmen
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {list.map((item) => (
-            (!item.is_completed ? (
-              <div
-                key={item.id}
-                className="group relative overflow-hidden rounded-xl bg-slate-900 mb-3"
-                onMouseEnter={() => isDesktop && setHoveredId(item.id)}
-                onMouseLeave={() => isDesktop && setHoveredId(null)}
-              >
-
-                {/* BACKGROUND: Tombol Aksi (Edit & Delete) */}
-                <div className="absolute inset-y-0 right-0 flex w-[200px]">
-                  {/* {isDesktop ? ( */}
-                  <button
-                    onClick={() => updateFragment(item.id, { is_completed: !item.is_completed })}
-                    className="flex-1 bg-green-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
-                  >
-                    Done
-                  </button>
-                  {/* ) : null} */}
-                  <button
-                    onClick={() => { setEditingId(item.id); setEditContent(item.content); }}
-                    className="flex-1 bg-blue-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => deleteFragment(item.id)}
-                    className="flex-1 bg-red-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
-                  >
-                    Del
-                  </button>
-                </div>
-
-                {/* FOREGROUND: Item yang bisa di-swipe */}
-                <motion.div
-                  drag={isDesktop ? false : "x"} // Cuma bisa geser horizontal (Mobile Only)
-                  animate={{ x: isDesktop ? (hoveredId === item.id ? -200 : 0) : undefined }} // Translate kiri pas hover di desktop
-                  dragConstraints={{ left: -200, right: 0 }} // -128px itu lebar total 2 tombol (w-32)
-                  dragElastic={0.1} // Kasih efek membal dikit biar kerasa "iOS"
-                  whileTap={{ cursor: "grabbing" }}
-                  className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
+                {/* Dropdown Kategori */}
+                <select
+                  value={selectedCatId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedCatId(val);
+                    setIsOther(val === 'other'); // Munculin input teks kalau pilih 'other'
+                  }}
+                  className="bg-slate-800 text-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
                 >
-                  <div className="flex items-center gap-4 flex-1">
+                  <option value="">-- Pilih Kategori --</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                  ))}
+                  <option value="other">+ Lainnya</option>
+                </select>
+              </div>
+              : <div className="flex flex-col gap-2">
+                {/* Input Utama */}
+                <input
+                  value={frag}
+                  onChange={(e) => setFrag(e.target.value)}
+                  placeholder="Tumpahin isi kepala lo..."
+                  className="flex-1 bg-slate-800 border-none outline-none focus:ring-2 focus:ring-blue-500 rounded-xl px-4 py-3 text-lg shadow-xl"
+                />
 
-                    {editingId === item.id ? (
-                      <input
-                        value={editContent}
-                        onChange={(e) => setEditContent(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && saveEdit(item.id)}
-                        className="flex-1 bg-slate-700 border-none outline-none rounded-lg px-2 py-1 text-white focus:ring-1 focus:ring-blue-500"
-                        autoFocus
-                      />
-                    ) : (
+                {/* Dropdown Kategori */}
+                <select
+                  value={selectedCatId}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedCatId(val);
+                    setIsOther(val === 'other'); // Munculin input teks kalau pilih 'other'
+                  }}
+                  className="bg-slate-800 text-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                >
+                  <option value="">-- Pilih Kategori --</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>{cat.name}</option>
+                  ))}
+                  <option value="other">+ Lainnya</option>
+                </select>
+              </div>}
+
+
+            {/* Input Kategori Baru (Muncul cuma kalau pilih "Lainnya") */}
+            {isOther && (
+              <input
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="Nama kategori baru..."
+                className="w-full bg-slate-700/50 border border-blue-500/50 outline-none rounded-xl px-4 py-2 text-sm text-blue-300 animate-pulse"
+                autoFocus
+              />
+            )}
+
+            <button
+              onClick={handleDump}
+              className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all active:scale-95"
+            >
+              Simpen Fragmen
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {list.map((item) => (
+              (!item.is_completed ? (
+                <div
+                  key={item.id}
+                  className="group relative overflow-hidden rounded-xl bg-slate-900 mb-3"
+                  onMouseEnter={() => isDesktop && setHoveredId(item.id)}
+                  onMouseLeave={() => isDesktop && setHoveredId(null)}
+                >
+
+                  {/* BACKGROUND: Tombol Aksi (Edit & Delete) */}
+                  <div className="absolute inset-y-0 right-0 flex w-[200px]">
+                    {/* {isDesktop ? ( */}
+                    <button
+                      onClick={() => updateFragment(item.id, { is_completed: !item.is_completed })}
+                      className="flex-1 bg-green-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                    >
+                      Done
+                    </button>
+                    {/* ) : null} */}
+                    <button
+                      onClick={() => handleEdit(item.id, item.content)}
+                      className="flex-1 bg-blue-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => deleteFragment(item.id)}
+                      className="flex-1 bg-red-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                    >
+                      Del
+                    </button>
+                  </div>
+
+                  {/* FOREGROUND: Item yang bisa di-swipe */}
+                  <motion.div
+                    drag={isDesktop ? false : "x"} // Cuma bisa geser horizontal (Mobile Only)
+                    animate={{ x: isDesktop ? (hoveredId === item.id ? -200 : 0) : undefined }} // Translate kiri pas hover di desktop
+                    dragConstraints={{ left: -200, right: 0 }} // -128px itu lebar total 2 tombol (w-32)
+                    dragElastic={0.1} // Kasih efek membal dikit biar kerasa "iOS"
+                    whileTap={{ cursor: "grabbing" }}
+                    className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
+                  >
+                    <div className="flex items-center gap-4 flex-1">
+
                       <span className={`text-lg transition-all ${item.is_completed ? 'line-through text-slate-500' : 'text-slate-200'}`}>
                         {item.content}
                       </span>
+                    </div>
+
+                    {/* Kategori Label dari tabel categories lo */}
+                    {item.categories && (
+                      <span className="ml-2 text-[8px] font-black uppercase tracking-widest bg-slate-700 text-slate-400 px-2 py-1 rounded">
+                        {item.categories.name}
+                      </span>
                     )}
+                  </motion.div>
+                </div>
+              ) : null)
+            ))}
+            {list.map((item) => (
+              (item.is_completed ? (
+                <div
+                  key={item.id}
+                  className="group relative overflow-hidden rounded-xl bg-slate-900 mb-3"
+                  onMouseEnter={() => isDesktop && setHoveredId(item.id)}
+                  onMouseLeave={() => isDesktop && setHoveredId(null)}
+                >
+
+                  {/* BACKGROUND: Tombol Aksi (Edit & Delete) */}
+                  <div className="absolute inset-y-0 right-0 flex w-[200px]">
+                    {/* {isDesktop ? ( */}
+                    <button
+                      onClick={() => updateFragment(item.id, { is_completed: !item.is_completed })}
+                      className="flex-1 bg-gray-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                    >
+                      Undone
+                    </button>
+                    {/* ) : null} */}
+                    <button
+                      onClick={() => handleEdit(item.id, item.content)}
+                      className="flex-1 bg-blue-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => deleteFragment(item.id)}
+                      className="flex-1 bg-red-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                    >
+                      Del
+                    </button>
                   </div>
 
-                  {/* Kategori Label dari tabel categories lo */}
-                  {item.categories && (
-                    <span className="ml-2 text-[8px] font-black uppercase tracking-widest bg-slate-700 text-slate-400 px-2 py-1 rounded">
-                      {item.categories.name}
-                    </span>
-                  )}
-                </motion.div>
-              </div>
-            ) : null)
-          ))}
-          {list.map((item) => (
-            (item.is_completed ? (
-              <div
-                key={item.id}
-                className="group relative overflow-hidden rounded-xl bg-slate-900 mb-3"
-                onMouseEnter={() => isDesktop && setHoveredId(item.id)}
-                onMouseLeave={() => isDesktop && setHoveredId(null)}
-              >
-
-                {/* BACKGROUND: Tombol Aksi (Edit & Delete) */}
-                <div className="absolute inset-y-0 right-0 flex w-[200px]">
-                  {/* {isDesktop ? ( */}
-                  <button
-                    onClick={() => updateFragment(item.id, { is_completed: !item.is_completed })}
-                    className="flex-1 bg-gray-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
+                  {/* FOREGROUND: Item yang bisa di-swipe */}
+                  <motion.div
+                    drag={isDesktop ? false : "x"} // Cuma bisa geser horizontal (Mobile Only)
+                    animate={{ x: isDesktop ? (hoveredId === item.id ? -200 : 0) : undefined }} // Translate kiri pas hover di desktop
+                    dragConstraints={{ left: -200, right: 0 }} // -128px itu lebar total 2 tombol (w-32)
+                    dragElastic={0.1} // Kasih efek membal dikit biar kerasa "iOS"
+                    whileTap={{ cursor: "grabbing" }}
+                    className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
                   >
-                    Undone
-                  </button>
-                  {/* ) : null} */}
-                  <button
-                    onClick={() => { setEditingId(item.id); setEditContent(item.content); }}
-                    className="flex-1 bg-blue-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => deleteFragment(item.id)}
-                    className="flex-1 bg-red-600 flex cursor-pointer items-center justify-center text-[10px] font-bold uppercase text-white"
-                  >
-                    Del
-                  </button>
-                </div>
+                    <div className="flex items-center gap-4 flex-1">
 
-                {/* FOREGROUND: Item yang bisa di-swipe */}
-                <motion.div
-                  drag={isDesktop ? false : "x"} // Cuma bisa geser horizontal (Mobile Only)
-                  animate={{ x: isDesktop ? (hoveredId === item.id ? -200 : 0) : undefined }} // Translate kiri pas hover di desktop
-                  dragConstraints={{ left: -200, right: 0 }} // -128px itu lebar total 2 tombol (w-32)
-                  dragElastic={0.1} // Kasih efek membal dikit biar kerasa "iOS"
-                  whileTap={{ cursor: "grabbing" }}
-                  className="relative z-10 flex items-center justify-between p-4 bg-slate-800 border border-slate-700/50 rounded-xl"
-                >
-                  <div className="flex items-center gap-4 flex-1">
-
-                    {editingId === item.id ? (
-                      <input
-                        value={editContent}
-                        onChange={(e) => setEditContent(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && saveEdit(item.id)}
-                        className="flex-1 bg-slate-700 border-none outline-none rounded-lg px-2 py-1 text-white focus:ring-1 focus:ring-blue-500"
-                        autoFocus
-                      />
-                    ) : (
                       <span className={`text-lg transition-all ${item.is_completed ? 'line-through text-slate-500' : 'text-slate-200'}`}>
                         {item.content}
                       </span>
-                    )}
-                  </div>
+                    </div>
 
-                  {/* Kategori Label dari tabel categories lo */}
-                  {item.categories && (
-                    <span className="ml-2 text-[8px] font-black uppercase tracking-widest bg-slate-700 text-slate-400 px-2 py-1 rounded">
-                      {item.categories.name}
-                    </span>
-                  )}
-                </motion.div>
-              </div>
-            ) : null)
-          ))}
+                    {/* Kategori Label dari tabel categories lo */}
+                    {item.categories && (
+                      <span className="ml-2 text-[8px] font-black uppercase tracking-widest bg-slate-700 text-slate-400 px-2 py-1 rounded">
+                        {item.categories.name}
+                      </span>
+                    )}
+                  </motion.div>
+                </div>
+              ) : null)
+            ))}
+          </div>
         </div>
-      </div>
+      </PullToRefresh>
     </div>
   )
 }
