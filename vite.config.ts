@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import tailwindcss from '@tailwindcss/vite'
-import icon from './src/assets/img/logo.png'
+
 
 export default defineConfig({
   plugins: [
@@ -18,12 +18,12 @@ export default defineConfig({
         theme_color: '#0f172a',
         icons: [
           {
-            src: icon,
+            src: 'logo.png',
             sizes: '192x192',
             type: 'image/png'
           },
           {
-            src: icon,
+            src: 'logo.png',
             sizes: '512x512',
             type: 'image/png'
           }
