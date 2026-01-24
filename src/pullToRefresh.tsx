@@ -93,6 +93,7 @@ export default function PullToRefresh({ onRefresh, children }: PullToRefreshProp
 
             {/* Konten Utama (List MindFrag lo) */}
             <motion.div
+                dragElastic={0.4}
                 style={{ y }}
                 className="relative z-10 bg-[#0f172a]" // Kasih background biar numpuk loading di belakang
             >
